@@ -20,8 +20,25 @@ async function startBot() {
     const sock = makeWASocket({
         auth: state,
         printQRInTerminal: false,
-        syncFullHistory: false
+        syncFullHistory: false,
+        markOnlineOnConnect: true,
+        browser: ['Ubuntu', 'Chrome', '20.0.04']
     })
+
+    if (!sock.authState.creds.registered) {
+
+        const nomor = "6285141686849"
+
+        const code =
+            await sock.requestPairingCode(
+                nomor
+            )
+
+        console.log(
+            `PAIRING CODE: ${code}`
+        )
+    }
+
 
     // =========================
     // REACT
@@ -87,15 +104,9 @@ async function startBot() {
                 qr
             } = update
 
-            // QR
-            if (qr) {
 
-                console.log("Scan QR ini:\n")
 
-                qrcode.generate(qr, {
-                    small: true
-                })
-            }
+
 
             // CONNECT
             if (connection === "open") {
