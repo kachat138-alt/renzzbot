@@ -8,9 +8,10 @@ const {
 const qrcode = require("qrcode-terminal")
 const fs = require("fs")
 const sharp = require("sharp")
+const axios = require("axios")
 
 const prefix = "."
-
+  
 async function startBot() {
 
     const { state, saveCreds } =
@@ -18,38 +19,67 @@ async function startBot() {
 
     const sock = makeWASocket({
         auth: state,
-        printQRInTerminal: false
+        printQRInTerminal: false,
+        syncFullHistory: false
     })
 
-    // FUNCTION REACT
+    // =========================
+    // REACT
+    // =========================
+
     async function react(jid, key, emoji) {
 
-        await sock.sendMessage(jid, {
-            react: {
-                text: emoji,
-                key
-            }
-        })
+        try {
+
+            await sock.sendMessage(jid, {
+                react: {
+                    text: emoji,
+                    key
+                }
+            })
+
+        } catch (e) {
+
+            console.log("React error:", e)
+        }
     }
 
-    // FUNCTION TYPING
+    // =========================
+    // TYPING
+    // =========================
+
     async function kirimTyping(jid) {
 
-        await sock.sendPresenceUpdate(
-            "composing",
-            jid
-        )
+        try {
 
-        await new Promise(resolve =>
-            setTimeout(resolve, 2000)
-        )
+            await sock.sendPresenceUpdate(
+                "composing",
+                jid
+            )
+
+            await new Promise(resolve =>
+                setTimeout(resolve, 2000)
+            )
+
+        } catch (e) {
+
+            console.log("Typing error:", e)
+        }
     }
 
+    // =========================
     // SAVE SESSION
+    // =========================
+
     sock.ev.on("creds.update", saveCreds)
 
+    // =========================
     // CONNECTION
-    sock.ev.on("connection.update", async (update) => {
+    // =========================
+
+    sock.ev.on(
+        "connection.update",
+        async (update) => {
 
         const {
             connection,
@@ -70,57 +100,91 @@ async function startBot() {
         // CONNECT
         if (connection === "open") {
 
-            console.log("Bot berhasil connect ✅")
+            console.log(
+                "Bot berhasil connect ✅"
+            )
         }
 
         // DISCONNECT
         if (connection === "close") {
 
-            console.log("Koneksi putus ❌")
+            console.log(
+                "Koneksi putus ❌"
+            )
 
             const shouldReconnect =
-                lastDisconnect?.error?.output?.statusCode !==
+                lastDisconnect?.error
+                ?.output?.statusCode !==
                 DisconnectReason.loggedOut
 
             if (shouldReconnect) {
+
                 startBot()
             }
         }
     })
 
+    // =========================
     // MESSAGE
-    sock.ev.on("messages.upsert", async ({ messages }) => {
+    // =========================
+
+    sock.ev.on(
+        "messages.upsert",
+        async ({ messages, type }) => {
 
         try {
+
+            if (type !== "notify") return
 
             const msg = messages[0]
 
             if (!msg.message) return
 
-            const from = msg.key.remoteJid
+            if (msg.key.fromMe) return
+
+            const from =
+                msg.key.remoteJid
 
             const text =
                 msg.message?.conversation ||
-                msg.message?.extendedTextMessage?.text ||
-                msg.message?.imageMessage?.caption ||
+                msg.message
+                ?.extendedTextMessage
+                ?.text ||
+                msg.message
+                ?.imageMessage
+                ?.caption ||
                 ""
 
-            const isCmd =
-                text.startsWith(prefix)
+            console.log(
+                "Pesan masuk:",
+                text
+            )
+
+            if (!text.startsWith(prefix))
+                return
 
             const command =
-                isCmd
-                ? text.slice(1).split(" ")[0].toLowerCase()
-                : ""
+                text
+                .slice(1)
+                .split(" ")[0]
+                .toLowerCase()
 
             const args =
-                text.trim().split(/ +/).slice(1)
+                text
+                .trim()
+                .split(/ +/)
+                .slice(1)
 
-            console.log("Pesan:", text)
+            // =========================
+            // COMMAND
+            // =========================
 
             switch(command) {
 
+                // =========================
                 // PING
+                // =========================
+
                 case "ping": {
 
                     await react(
@@ -131,9 +195,13 @@ async function startBot() {
 
                     await kirimTyping(from)
 
-                    await sock.sendMessage(from, {
-                        text: "pong 🗿"
-                    })
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text:
+                            "pong 🗿"
+                        }
+                    )
 
                     await react(
                         from,
@@ -143,7 +211,10 @@ async function startBot() {
                 }
                 break
 
+                // =========================
                 // HI
+                // =========================
+
                 case "hi": {
 
                     await react(
@@ -154,9 +225,13 @@ async function startBot() {
 
                     await kirimTyping(from)
 
-                    await sock.sendMessage(from, {
-                        text: "halo bang 😹"
-                    })
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text:
+                            "halo bang 😹"
+                        }
+                    )
 
                     await react(
                         from,
@@ -166,7 +241,10 @@ async function startBot() {
                 }
                 break
 
+                // =========================
                 // PAGI
+                // =========================
+
                 case "pagi": {
 
                     await react(
@@ -177,10 +255,13 @@ async function startBot() {
 
                     await kirimTyping(from)
 
-                    await sock.sendMessage(from, {
-                        text:
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text:
 "selamat pagi 🌞 jangan lupa ngoding biar error 😭"
-                    })
+                        }
+                    )
 
                     await react(
                         from,
@@ -190,7 +271,10 @@ async function startBot() {
                 }
                 break
 
+                // =========================
                 // MALAM
+                // =========================
+
                 case "malam": {
 
                     await react(
@@ -201,10 +285,13 @@ async function startBot() {
 
                     await kirimTyping(from)
 
-                    await sock.sendMessage(from, {
-                        text:
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text:
 "selamat malam 🌙 semoga syntax lu gak merah"
-                    })
+                        }
+                    )
 
                     await react(
                         from,
@@ -214,7 +301,10 @@ async function startBot() {
                 }
                 break
 
+                // =========================
                 // OWNER
+                // =========================
+
                 case "owner": {
 
                     await react(
@@ -225,13 +315,16 @@ async function startBot() {
 
                     await kirimTyping(from)
 
-                    await sock.sendMessage(from, {
-                        text:
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text:
 `👑 OWNER BOT
 
 Nama: Darren
 Status: Sigma Developer 😎`
-                    })
+                        }
+                    )
 
                     await react(
                         from,
@@ -241,29 +334,34 @@ Status: Sigma Developer 😎`
                 }
                 break
 
-                // SAY
-                case "say": {
+                // =========================
+                // RULES
+                // =========================
 
-                    const kata =
-                        args.join(" ")
-
-                    if (!kata)
-                        return sock.sendMessage(from, {
-                            text:
-"contoh:\n.say halo"
-                        })
+                case "rules": {
 
                     await react(
                         from,
                         msg.key,
-                        "🗣️"
+                        "📜"
                     )
 
                     await kirimTyping(from)
 
-                    await sock.sendMessage(from, {
-                        text: kata
-                    })
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text:
+`📜 RULES BOT
+
+• jangan spam
+• jangan bug bot
+• jangan toxic
+• jangan call bot 😭
+
+langgar = mampus 😹`
+                        }
+                    )
 
                     await react(
                         from,
@@ -273,110 +371,164 @@ Status: Sigma Developer 😎`
                 }
                 break
 
-                // AI
-                case "ai": {
+                // =========================
+                // SCRIPT
+                // =========================
 
-                    const pertanyaan =
-                        args.join(" ")
-
-                    if (!pertanyaan)
-                        return sock.sendMessage(from, {
-                            text:
-`Contoh:
-.ai halo
-.ai siapa owner
-.ai ngoding susah gak`
-                        })
+                case "script": {
 
                     await react(
                         from,
                         msg.key,
-                        "⏳"
+                        "💻"
                     )
 
                     await kirimTyping(from)
 
-                    await new Promise(resolve =>
-                        setTimeout(resolve, 2500)
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text:
+`💻 SCRIPT BOT
+
+Base:
+Baileys Multi Device
+
+Developer:
+Darren 😎`
+                        }
                     )
-
-                    let hasil = ""
-
-                    const lower =
-                        pertanyaan.toLowerCase()
-
-                    if (
-                        lower.includes("halo")
-                    ) {
-
-                        hasil =
-"halo juga bang 😹"
-
-                    } else if (
-                        lower.includes("owner")
-                    ) {
-
-                        hasil =
-"owner gw Darren 😎"
-
-                    } else if (
-                        lower.includes("ngoding")
-                    ) {
-
-                        hasil =
-"ngoding itu 10% bikin fitur 90% nyari error 😭"
-
-                    } else if (
-                        lower.includes("robot")
-                    ) {
-
-                        hasil =
-"robot bakal kuasai dunia setelah npm install selesai 😹"
-
-                    } else {
-
-                        const jawaban = [
-
-                            "menarik juga 🗿",
-
-                            "gw setuju sih 😹",
-
-                            "itu rumit bang",
-
-                            "coba tanya google 😭",
-
-                            "manusia memang aneh",
-
-                            "bot juga bingung",
-
-                            "otak bot gw panas 🔥"
-                        ]
-
-                        hasil =
-                            jawaban[
-                                Math.floor(
-                                    Math.random() *
-                                    jawaban.length
-                                )
-                            ]
-                    }
-
-                    await sock.sendMessage(from, {
-                        text:
-`🤖 AI RESPONSE
-
-${hasil}`
-                    })
 
                     await react(
                         from,
                         msg.key,
-                        "🤖"
+                        "🔥"
                     )
                 }
                 break
 
+                // =========================
+                // SAY
+                // =========================
+
+                case "say": {
+
+                    const kata =
+                        args.join(" ")
+
+                    if (!kata)
+                        return sock.sendMessage(
+                            from,
+                            {
+                                text:
+"contoh:\n.say halo"
+                            }
+                        )
+
+                    await react(
+                        from,
+                        msg.key,
+                        "🗣️"
+                    )
+
+                    await kirimTyping(from)
+
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text: kata
+                        }
+                    )
+
+                    await react(
+                        from,
+                        msg.key,
+                        "✅"
+                    )
+                }
+                break
+
+                // =========================
+                // AI
+                // =========================
+
+                case "ai": {
+
+    const pertanyaan =
+        args.join(" ")
+
+    if (!pertanyaan)
+        return sock.sendMessage(
+            from,
+            {
+                text:
+    `Contoh:
+    .ai halo`
+            }
+        )
+
+    await react(
+        from,
+        msg.key,
+        "⏳"
+    )
+
+    await kirimTyping(from)
+
+    try {
+
+        const res =
+            await axios.get(
+                "https://api.simsimi.vn/v2/simtalk",
+                {
+                    params: {
+                        text: pertanyaan,
+                        lc: "id"
+                    }
+                }
+            )
+
+        const hasil =
+            res.data.message
+
+        await sock.sendMessage(
+            from,
+            {
+                text:
+`🤖 AI RESPONSE
+
+${hasil}`
+            }
+        )
+
+        await react(
+            from,
+            msg.key,
+            "✅"
+        )
+
+    } catch (e) {
+
+        console.log(e)
+
+        await sock.sendMessage(
+            from,
+            {
+                text:
+"AI lagi error 😭"
+            }
+        )
+    }
+}
+break
+
+             
+                
+
+                // =========================
                 // JAM
+                // =========================
+
                 case "jam": {
 
                     await react(
@@ -389,7 +541,7 @@ ${hasil}`
 
                     const waktu =
                         new Date()
-                        .toLocaleTimeString(
+                        .toLocaleString(
                             "id-ID",
                             {
                                 timeZone:
@@ -397,10 +549,13 @@ ${hasil}`
                             }
                         )
 
-                    await sock.sendMessage(from, {
-                        text:
-`⏰ Sekarang jam ${waktu}`
-                    })
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text:
+`⏰ WIB: ${waktu}`
+                        }
+                    )
 
                     await react(
                         from,
@@ -410,7 +565,10 @@ ${hasil}`
                 }
                 break
 
+                // =========================
                 // RUNTIME
+                // =========================
+
                 case "runtime": {
 
                     await react(
@@ -424,10 +582,13 @@ ${hasil}`
                     const runtime =
                         process.uptime()
 
-                    await sock.sendMessage(from, {
-                        text:
+                    await sock.sendMessage(
+                        from,
+                        {
+                            text:
 `🤖 Bot aktif selama ${runtime.toFixed(0)} detik`
-                    })
+                        }
+                    )
 
                     await react(
                         from,
@@ -437,14 +598,23 @@ ${hasil}`
                 }
                 break
 
+                // =========================
                 // STICKER
+                // =========================
+
                 case "sticker": {
 
-                    if (!msg.message?.imageMessage)
-                        return sock.sendMessage(from, {
-                            text:
+                    if (
+                        !msg.message
+                        ?.imageMessage
+                    )
+                        return sock.sendMessage(
+                            from,
+                            {
+                                text:
 "Kirim gambar sambil ketik .sticker"
-                        })
+                            }
+                        )
 
                     await react(
                         from,
@@ -456,14 +626,18 @@ ${hasil}`
 
                     const stream =
                         await downloadContentFromMessage(
-                            msg.message.imageMessage,
+                            msg.message
+                            .imageMessage,
                             "image"
                         )
 
                     let buffer =
                         Buffer.from([])
 
-                    for await (const chunk of stream) {
+                    for await (
+                        const chunk
+                        of stream
+                    ) {
 
                         buffer =
                             Buffer.concat([
@@ -477,9 +651,13 @@ ${hasil}`
                         .webp()
                         .toBuffer()
 
-                    await sock.sendMessage(from, {
-                        sticker: sticker
-                    })
+                    await sock.sendMessage(
+                        from,
+                        {
+                            sticker:
+                            sticker
+                        }
+                    )
 
                     await react(
                         from,
@@ -489,7 +667,10 @@ ${hasil}`
                 }
                 break
 
+                // =========================
                 // MENU
+                // =========================
+
                 case "menu": {
 
                     await react(
@@ -500,7 +681,9 @@ ${hasil}`
 
                     await kirimTyping(from)
 
-                    await sock.sendMessage(from, {
+                    await sock.sendMessage(
+                        from,
+                        {
 
                         image:
                             fs.readFileSync(
@@ -522,6 +705,8 @@ ${hasil}`
 │ ➜ .pagi
 │ ➜ .malam
 │ ➜ .owner
+│ ➜ .rules
+│ ➜ .script
 │ ➜ .say
 │ ➜ .ai
 │ ➜ .jam
@@ -534,7 +719,9 @@ ${hasil}`
 `,
 
                         mentions: [
-                            msg.key.participant || from
+                            msg.key
+                            .participant
+                            || from
                         ]
 
                     })
@@ -550,7 +737,10 @@ ${hasil}`
 
         } catch (err) {
 
-            console.log("Error:", err)
+            console.log(
+                "Error:",
+                err
+            )
         }
     })
 }
