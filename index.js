@@ -5,7 +5,6 @@ const {
     downloadContentFromMessage
 } = require("@whiskeysockets/baileys")
 
-const qrcode = require("qrcode-terminal")
 const fs = require("fs")
 const sharp = require("sharp")
 const axios = require("axios")
@@ -19,30 +18,39 @@ async function startBot() {
 
     const sock = makeWASocket({
         auth: state,
-        printQRInTerminal: false,
+        printQRInTerminal: true,
         syncFullHistory: false,
         markOnlineOnConnect: true,
         browser: ['Ubuntu', 'Chrome', '20.0.04']
     })
 
+    // =========================
+    // PAIRING CODE
+    // =========================
+
     if (!sock.authState.creds.registered) {
 
-        const nomor = "6285141686849"
+        setTimeout(async () => {
 
-        const code =
-            await sock.requestPairingCode(
-                nomor
+            const code =
+                await sock.requestPairingCode(
+                    "6285141686849"
+                )
+
+            console.log(
+                `PAIRING CODE: ${code}`
             )
 
-        console.log(
-            `PAIRING CODE: ${code}`
-        )
+        }, 3000)
     }
 
-
+   
+   
     // =========================
     // REACT
     // =========================
+
+
 
     async function react(jid, key, emoji) {
 
