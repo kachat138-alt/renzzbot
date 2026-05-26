@@ -1,10 +1,3 @@
-const {
-    default: makeWASocket,
-    useMultiFileAuthState,
-    DisconnectReason,
-    downloadContentFromMessage
-} = require("@whiskeysockets/baileys")
-
 const fs = require("fs")
 const sharp = require("sharp")
 const axios = require("axios")
@@ -16,34 +9,29 @@ async function startBot() {
     const { state, saveCreds } =
         await useMultiFileAuthState("session")
 
-    const sock = makeWASocket({
-        auth: state,
-        printQRInTerminal: true,
-        syncFullHistory: false,
-        markOnlineOnConnect: true,
-        browser: ['Ubuntu', 'Chrome', '20.0.04']
-    })
-
+const sock = makeWASocket({
+    auth: state,
+    printQRInTerminal: false,
+    syncFullHistory: false,
+    markOnlineOnConnect: true,
+    browser: ['Ubuntu', 'Chrome', '20.0.04'],
+    usePairingCode: true
+})
     // =========================
     // PAIRING CODE
     // =========================
 
-    if (!sock.authState.creds.registered) {
+if (!sock.authState.creds.registered) {
 
-        setTimeout(async () => {
+    const code =
+        await sock.requestPairingCode(
+            "6285141686849"
+        )
 
-            const code =
-                await sock.requestPairingCode(
-                    "6285141686849"
-                )
-
-            console.log(
-                `PAIRING CODE: ${code}`
-            )
-
-        }, 3000)
-    }
-
+    console.log(
+        `PAIRING CODE: ${code}`
+    )
+}
    
    
     // =========================
